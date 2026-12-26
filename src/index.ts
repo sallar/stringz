@@ -204,23 +204,33 @@ export function indexOf(
   }
 
   const searchArr = toArray(searchStr);
-  let finded = false;
-  let index;
-  for (index = pos; index < strArr.length; index += 1) {
-    let searchIndex = 0;
-    while (
-      searchIndex < searchArr.length &&
-      searchArr[searchIndex] === strArr[index + searchIndex]
-    ) {
-      searchIndex += 1;
+  // Skip negative indices in one step. Keep the fractional part so that
+  // incrementing pos reaches the same array indices as the original loop.
+  if (pos < 0) pos = pos === -Infinity ? 0 : pos - Math.floor(pos);
+  if (searchArr.length > strArr.length - pos) return -1;
+
+  // Knuth-Morris-Pratt: prefix[i] is the length of the longest proper
+  // prefix that is also a suffix of searchArr[0..i].
+  const prefix = [0];
+  let matched = 0;
+  for (let i = 1; i < searchArr.length; i++) {
+    while (matched > 0 && searchArr[i] !== searchArr[matched]) {
+      matched = prefix[matched - 1];
     }
-    if (
-      searchIndex === searchArr.length &&
-      searchArr[searchIndex - 1] === strArr[index + searchIndex - 1]
-    ) {
-      finded = true;
-      break;
+    if (searchArr[i] === searchArr[matched]) matched++;
+    prefix.push(matched);
+  }
+
+  matched = 0;
+  for (let i = pos; i < strArr.length; i++) {
+    while (matched > 0 && strArr[i] !== searchArr[matched]) {
+      matched = prefix[matched - 1];
+    }
+    if (strArr[i] === searchArr[matched]) matched++;
+    if (matched === searchArr.length) {
+      const start = i - matched + 1;
+      return start === 0 ? pos : start; // Preserve a starting position of -0.
     }
   }
-  return finded ? index : -1;
+  return -1;
 }
